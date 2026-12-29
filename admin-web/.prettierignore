@@ -1,5 +1,0 @@
-dist
-coverage
-node_modules
-src/api/schema.ts
-package-lock.json
