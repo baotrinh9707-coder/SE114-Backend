@@ -2,6 +2,46 @@
 
 Nearby is an Android-first marketplace for buying and selling second-hand goods in GPS-verified areas. This repository contains the backend for the SE114 Introduction to Mobile Applications project by team Prompt AI. It uses Java 25, Spring Boot 4.1, Spring Modulith, and PostgreSQL with PostGIS.
 
+Frontend clients for Android and the Admin Console live in [SE114-android](https://github.com/antss50/SE114-android/tree/dev).
+
+## Repository layout
+
+```text
+SE114-Backend/
+├── README.md                              # Setup, architecture and test commands
+├── src/
+│   ├── main/
+│   │   ├── java/vn/edu/uit/nearby/nearby_backend/
+│   │   │   ├── identity/                  # Accounts, sessions and admin access
+│   │   │   ├── areaverification/          # GPS checks and verified areas
+│   │   │   ├── listing/                   # Listings, categories, images and search
+│   │   │   ├── transaction/               # Offers, appointments and check-in
+│   │   │   ├── chat/                      # Conversations and notifications
+│   │   │   ├── payment/                   # Payments, refunds, payouts and ledger
+│   │   │   ├── reputation/                # Reviews and reputation scores
+│   │   │   ├── moderation/                # Reports, disputes, sanctions and appeals
+│   │   │   └── shared/                    # Security, storage and common web utilities
+│   │   └── resources/
+│   │       ├── application.yml            # Spring Boot configuration
+│   │       └── db/migration/               # Flyway database migrations
+│   └── test/                              # Unit and integration tests
+├── docs/
+│   ├── api/                               # REST, STOMP and OpenAPI contracts
+│   ├── postman/                           # API request collections
+│   ├── demo/                              # Demo setup and walkthrough
+│   └── plans/                             # Feature and architecture plans
+├── deploy/                                # Deployment Compose, Nginx and monitoring
+├── demo/backup/                           # Seeded data for the demo environment
+├── scripts/demo/                          # Demo seeding, verification and backup tools
+├── .env.example                           # Local server environment template
+├── compose.yaml                           # Local service dependencies
+├── compose.demo.yaml                      # Demo backend Compose overlay
+├── Dockerfile                             # Backend container build
+├── build.gradle.kts                       # Dependencies, build and verification tasks
+├── gradle/                                # Gradle Wrapper configuration
+└── .github/workflows/                     # Backend CI
+```
+
 ## Quick start
 
 Install **JDK 25** and start **Docker with Docker Compose**. On the first run, copy the development configuration and start the app from the repository root.
