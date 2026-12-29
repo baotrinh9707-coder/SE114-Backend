@@ -166,8 +166,8 @@ public class EvidenceImageService {
 	/**
 	 * @param targetType {@value #REPORT} or {@value #DISPUTE}
 	 */
-	void markAttached(List<UUID> imageIds, String targetType, UUID targetId) {
-		images.attach(imageIds, targetType, targetId);
+	int markAttached(List<UUID> imageIds, String targetType, UUID targetId) {
+		return images.attach(imageIds, targetType, targetId);
 	}
 
 	/**

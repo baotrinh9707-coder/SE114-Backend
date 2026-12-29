@@ -6,7 +6,11 @@ package vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute;
  */
 public enum DisputeAction {
 
-	REFUND, RELEASE, RESTORE_SCORE, HIDE_REVIEW, APPLY_PENALTY;
+	REFUND, RELEASE, SELLER_REFUND, CANCEL_TRADE, RESTORE_SCORE, HIDE_REVIEW, APPLY_PENALTY;
+
+	public boolean choosesSettlement() {
+		return movesMoney() || this == SELLER_REFUND || this == CANCEL_TRADE;
+	}
 
 	public boolean movesMoney() {
 		return this == REFUND || this == RELEASE;

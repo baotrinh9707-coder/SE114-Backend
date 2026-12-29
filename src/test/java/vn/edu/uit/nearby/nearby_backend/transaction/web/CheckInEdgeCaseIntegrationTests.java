@@ -116,6 +116,39 @@ class CheckInEdgeCaseIntegrationTests extends TradeTestSupport {
 		send(partner, post(APPOINTMENT + "/confirm", appointmentId), Map.of(), null).andExpect(status().isOk());
 	}
 
+	@Test
+	void returnsOnlyTheCallersLatestReceipt() throws Exception {
+		progress(attendee).andExpect(jsonPath("$.status").value("WAITING"))
+			.andExpect(jsonPath("$.myRecordedAt").doesNotExist());
+		String first = read(checkIn(attendee, Instant.now(), PIN_LATITUDE).andExpect(status().isOk())).at("/recordedAt")
+			.asString();
+		progress(attendee).andExpect(jsonPath("$.status").value("WAITING"))
+			.andExpect(jsonPath("$.myRecordedAt").value(first));
+		progress(partner).andExpect(jsonPath("$.myRecordedAt").doesNotExist());
+
+		String second = read(checkIn(partner, Instant.now(), PIN_LATITUDE).andExpect(status().isOk())).at("/recordedAt")
+			.asString();
+		progress(partner).andExpect(jsonPath("$.status").value("BOTH_NEAR_MEETING"))
+			.andExpect(jsonPath("$.myRecordedAt").value(second));
+		progress(attendee).andExpect(jsonPath("$.myRecordedAt").value(first));
+		String refreshed = read(checkIn(attendee, Instant.now(), PIN_LATITUDE).andExpect(status().isOk()))
+			.at("/recordedAt")
+			.asString();
+		assertThat(refreshed).isNotEqualTo(first);
+		progress(attendee).andExpect(jsonPath("$.myRecordedAt").value(refreshed))
+			.andExpect(jsonPath("$.recordedAt").doesNotExist())
+			.andExpect(jsonPath("$.distanceMeters").doesNotExist());
+
+		jdbc.sql("UPDATE appointments SET place_location = NULL WHERE id = :id")
+			.param("id", UUID.fromString(appointmentId))
+			.update();
+		progress(attendee).andExpect(jsonPath("$.status").value("NO_MEETING_POINT"))
+			.andExpect(jsonPath("$.myRecordedAt").value(refreshed));
+		UUID outsider = new AreaTestAccounts(users, consents, parameters).eligibleUser();
+		progress(outsider).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value("APPOINTMENT_NOT_FOUND"));
+	}
+
 	@Nested
 	@DisplayName("Repeated check-ins")
 	class Repeated {
@@ -250,7 +283,7 @@ class CheckInEdgeCaseIntegrationTests extends TradeTestSupport {
 			JsonNode body = read(progress(attendee).andExpect(jsonPath("$.status").value("OUTSIDE_RANGE")));
 			assertThat(body.has("point")).isFalse();
 			assertThat(body.has("distanceMeters")).isFalse();
-			assertThat(body.size()).isEqualTo(2);
+			assertThat(body.size()).isEqualTo(3);
 		}
 
 		@Test

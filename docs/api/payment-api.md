@@ -162,7 +162,7 @@ When the transaction is cancelled or expires, or a sanction or an upheld dispute
 
 ### FP9. History and receipt (UC-PM-06; A25)
 
-`GET /payments?role=` (PAYER: what I paid, PAYEE: what I received) → rows `{paymentId, transactionId, role, method, status, provider, amount, fee, total, counterpartId, counterpartName, createdAt}`; tap → `GET /payments/{paymentId}` adds `paymentCode`, `transferMemo`, `qrPayload`, `paymentUrl` (PENDING only), the times, `failureCode`, `sellerBankName`, `sellerMaskedAccount`, `refund`, `payout` (seller only). Empty list: "Chưa có thanh toán".
+`GET /payments?role=` (PAYER: what I paid, PAYEE: what I received) → rows `{paymentId, transactionId, role, method, status, provider, amount, fee, total, counterpartId, counterpartName, createdAt, sellerRefundedAt?}`; tap → `GET /payments/{paymentId}` adds `paymentCode`, `transferMemo`, `qrPayload`, `paymentUrl` (PENDING only), the times, `failureCode`, `sellerBankName`, `sellerMaskedAccount`, `refund`, `payout` (seller only). Empty list: "Chưa có thanh toán".
 
 ### FP10. Finance (FR-AD-09; W08, FINANCE or SUPER_ADMIN, admin-web session)
 

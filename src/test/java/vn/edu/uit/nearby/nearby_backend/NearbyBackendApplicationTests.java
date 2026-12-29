@@ -54,6 +54,9 @@ class NearbyBackendApplicationTests {
 	/** V24: appointment_check_ins and appointment_check_in_nonces (W09-A/C). */
 	private static final int APPOINTMENT_CHECK_IN_TABLES = 2;
 
+	/** V25: seller_refunds tracks repayment directly between the buyer and seller. */
+	private static final int SELLER_REFUND_TABLES = 1;
+
 	@Autowired
 	JdbcTemplate jdbc;
 
@@ -65,10 +68,10 @@ class NearbyBackendApplicationTests {
 				  AND table_name NOT IN ('flyway_schema_history', 'spatial_ref_sys')
 				""", Integer.class);
 
-		assertThat(tableCount)
-			.isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES + REPUTATION_DICTIONARY_TABLES
-					+ REPUTATION_EXTRA_TABLES + PAYMENT_TABLES + MODERATION_DICTIONARY_TABLES + MODERATION_EXTRA_TABLES
-					+ ADMIN_DICTIONARY_TABLES + ADMIN_EXTRA_TABLES + PLATFORM_TABLES + APPOINTMENT_CHECK_IN_TABLES);
+		assertThat(tableCount).isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES
+				+ REPUTATION_DICTIONARY_TABLES + REPUTATION_EXTRA_TABLES + PAYMENT_TABLES + MODERATION_DICTIONARY_TABLES
+				+ MODERATION_EXTRA_TABLES + ADMIN_DICTIONARY_TABLES + ADMIN_EXTRA_TABLES + PLATFORM_TABLES
+				+ APPOINTMENT_CHECK_IN_TABLES + SELLER_REFUND_TABLES);
 	}
 
 	@Test

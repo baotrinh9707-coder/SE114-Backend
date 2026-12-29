@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,7 @@ import vn.edu.uit.nearby.nearby_backend.payment.domain.account.AccountNumberCiph
 import vn.edu.uit.nearby.nearby_backend.payment.domain.account.Bank;
 import vn.edu.uit.nearby.nearby_backend.payment.domain.account.Banks;
 import vn.edu.uit.nearby.nearby_backend.payment.domain.account.HolderName;
+import vn.edu.uit.nearby.nearby_backend.payment.ReceivingAccountSaved;
 import vn.edu.uit.nearby.nearby_backend.payment.domain.account.PayoutAccount;
 import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.PayoutAccountRepository;
 import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.PayoutRepository;
@@ -49,8 +51,11 @@ public class PayoutAccountService {
 
 	private final PaymentBook book;
 
+	private final ApplicationEventPublisher events;
+
 	PayoutAccountService(PayoutAccountRepository accounts, PayoutRepository payouts, Banks banks, PayoutAccountKey key,
-			PasswordConfirmation passwords, PaymentParameters parameters, PaymentBook book) {
+			PasswordConfirmation passwords, PaymentParameters parameters, PaymentBook book,
+			ApplicationEventPublisher events) {
 		this.accounts = accounts;
 		this.payouts = payouts;
 		this.banks = banks;
@@ -58,6 +63,7 @@ public class PayoutAccountService {
 		this.passwords = passwords;
 		this.parameters = parameters;
 		this.book = book;
+		this.events = events;
 	}
 
 	@Transactional(readOnly = true)
@@ -91,6 +97,7 @@ public class PayoutAccountService {
 		PayoutAccount saved = accounts.saveAndFlush(PayoutAccount.open(command.userId(), bank, number, holder, cipher,
 				parameters.payoutLockAfterChange(), now));
 		requeueFailedPayouts(command.userId(), now);
+		events.publishEvent(new ReceivingAccountSaved(command.userId(), now));
 		log.info("Payout account of user {} saved: {} {}", command.userId(), bank.shortName(), saved.maskedNumber());
 		return PayoutAccountView.of(saved);
 	}

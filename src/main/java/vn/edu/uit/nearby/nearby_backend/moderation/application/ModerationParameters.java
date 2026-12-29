@@ -47,6 +47,22 @@ public class ModerationParameters {
 		return Duration.ofDays(parameters.getInt(DISPUTE_WINDOW_DAYS));
 	}
 
+	public Duration sellerRefundAccountWait() {
+		return Duration.ofDays(parameters.getInt("seller_refund.wait_account_days"));
+	}
+
+	public Duration sellerRefundPayTime() {
+		return Duration.ofDays(parameters.getInt("seller_refund.pay_days"));
+	}
+
+	public Duration sellerRefundReminder() {
+		return Duration.ofHours(parameters.getInt("seller_refund.remind_hours"));
+	}
+
+	public Duration sellerRefundConfirmTime() {
+		return Duration.ofHours(parameters.getInt("seller_refund.confirm_hours"));
+	}
+
 	public ImageUploadPolicy imageUploadPolicy() {
 		return new ImageUploadPolicy(parameters.getInt(IMAGE_MAX_BYTES));
 	}

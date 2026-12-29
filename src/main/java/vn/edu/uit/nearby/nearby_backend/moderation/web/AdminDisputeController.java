@@ -60,9 +60,10 @@ public class AdminDisputeController {
 	public CursorPage<AdminDisputeView> list(@RequestParam(required = false) @Nullable DisputeStatus status,
 			@RequestParam(required = false) @Nullable DisputeType type,
 			@RequestParam(required = false) @Nullable Boolean awaitingApproval,
+			@RequestParam(required = false) @Nullable Boolean refundNeedsReview,
 			@RequestParam(required = false) @Nullable String cursor,
 			@RequestParam(required = false) @Nullable Integer limit) {
-		return disputes.page(new QueueFilter(status, type, awaitingApproval), cursor, limit);
+		return disputes.page(new QueueFilter(status, type, awaitingApproval, refundNeedsReview), cursor, limit);
 	}
 
 	@Operation(operationId = "adminGetDispute",
@@ -123,7 +124,7 @@ public class AdminDisputeController {
 			description = "INVALID_DISPUTE_ACTION: REFUND with RELEASE, or an action that does not fit the type (R19)")
 	public AdminDisputeView resolve(@PathVariable UUID disputeId, @Valid @RequestBody DisputeResolution request) {
 		return disputes.decide(disputeId, new Decision(CurrentUser.requireId(), request.version(), request.outcome(),
-				Set.copyOf(request.chosenActions()), request.note()));
+				Set.copyOf(request.chosenActions()), request.note(), Boolean.TRUE.equals(request.paymentVerified())));
 	}
 
 	@Operation(operationId = "adminApproveDisputeProposal",
