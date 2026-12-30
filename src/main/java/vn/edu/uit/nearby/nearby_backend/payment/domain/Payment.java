@@ -99,6 +99,18 @@ public class Payment {
 	@Column(name = "succeeded_at")
 	private @Nullable Instant succeededAt;
 
+	@Column(name = "seller_refunded_at")
+	private @Nullable Instant sellerRefundedAt;
+
+	public void markSellerRefunded(Instant completedAt) {
+		if (method != PaymentMethod.BANK_TRANSFER_QR) {
+			throw new IllegalStateException("Only VietQR can have a direct seller refund");
+		}
+		if (sellerRefundedAt == null) {
+			sellerRefundedAt = completedAt;
+		}
+	}
+
 	@Column(name = "confirmed_at")
 	private @Nullable Instant confirmedAt;
 

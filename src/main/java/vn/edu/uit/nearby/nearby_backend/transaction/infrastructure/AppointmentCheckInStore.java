@@ -99,6 +99,19 @@ public class AppointmentCheckInStore {
 			.optional();
 	}
 
+	public Optional<Instant> recordedAt(UUID appointmentId, UUID userId) {
+		return jdbc.sql("""
+				SELECT recorded_at
+				FROM appointment_check_ins
+				WHERE appointment_id = :appointment AND user_id = :user
+				""")
+			.param("appointment", appointmentId)
+			.param("user", userId)
+			.query(OffsetDateTime.class)
+			.optional()
+			.map(OffsetDateTime::toInstant);
+	}
+
 	public void deleteExpired(Instant now, Instant fixCutoff) {
 		jdbc.sql("DELETE FROM appointment_check_in_nonces WHERE expires_at <= :now").param("now", utc(now)).update();
 		jdbc.sql("DELETE FROM appointment_check_ins WHERE recorded_at <= :cutoff")

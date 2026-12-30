@@ -22,6 +22,7 @@ import vn.edu.uit.nearby.nearby_backend.identity.AuditRecord;
 import vn.edu.uit.nearby.nearby_backend.identity.UserSummaries;
 import vn.edu.uit.nearby.nearby_backend.moderation.DisputeOpened;
 import vn.edu.uit.nearby.nearby_backend.moderation.DisputeResolved;
+import vn.edu.uit.nearby.nearby_backend.moderation.application.SellerRefundService.RefundView;
 import vn.edu.uit.nearby.nearby_backend.moderation.DisputeWithdrawn;
 import vn.edu.uit.nearby.nearby_backend.moderation.TradeTranscripts;
 import vn.edu.uit.nearby.nearby_backend.moderation.TradeTranscripts.TranscriptLine;
@@ -48,6 +49,7 @@ import vn.edu.uit.nearby.nearby_backend.payment.PaymentLookup;
 import vn.edu.uit.nearby.nearby_backend.payment.PaymentLookup.PaymentSummary;
 import vn.edu.uit.nearby.nearby_backend.payment.RefundReason;
 import vn.edu.uit.nearby.nearby_backend.payment.RefundRequests;
+import vn.edu.uit.nearby.nearby_backend.payment.RefundRequests.RefundOutcome;
 import vn.edu.uit.nearby.nearby_backend.reputation.ModeratedReview;
 import vn.edu.uit.nearby.nearby_backend.reputation.ModerationPenalties;
 import vn.edu.uit.nearby.nearby_backend.reputation.PenaltyKind;
@@ -56,6 +58,7 @@ import vn.edu.uit.nearby.nearby_backend.shared.constant.ErrorCodes;
 import vn.edu.uit.nearby.nearby_backend.shared.error.ConflictException;
 import vn.edu.uit.nearby.nearby_backend.shared.error.InvalidRequestException;
 import vn.edu.uit.nearby.nearby_backend.shared.error.ResourceNotFoundException;
+import vn.edu.uit.nearby.nearby_backend.shared.error.UnprocessableRequestException;
 import vn.edu.uit.nearby.nearby_backend.shared.web.CursorPage;
 import vn.edu.uit.nearby.nearby_backend.shared.web.CursorPage.Cursor;
 import vn.edu.uit.nearby.nearby_backend.transaction.DisputeSettlement;
@@ -110,6 +113,8 @@ public class DisputeService {
 
 	private final RefundRequests refunds;
 
+	private final SellerRefundService sellerRefunds;
+
 	private final ReviewModeration reviews;
 
 	private final ModerationPenalties penalties;
@@ -130,9 +135,9 @@ public class DisputeService {
 
 	DisputeService(DisputeRepository disputes, DisputeEvidenceStore evidenceItems, EvidenceImageService evidenceImages,
 			TransactionLookup transactions, TransactionHold holds, PaymentLookup payments, RefundRequests refunds,
-			ReviewModeration reviews, ModerationPenalties penalties, SanctionService sanctions,
-			TradeTranscripts transcripts, UserSummaries users, ModerationParameters parameters, AdminAudit audit,
-			ApplicationEventPublisher events, Clock clock) {
+			SellerRefundService sellerRefunds, ReviewModeration reviews, ModerationPenalties penalties,
+			SanctionService sanctions, TradeTranscripts transcripts, UserSummaries users,
+			ModerationParameters parameters, AdminAudit audit, ApplicationEventPublisher events, Clock clock) {
 		this.disputes = disputes;
 		this.evidenceItems = evidenceItems;
 		this.evidenceImages = evidenceImages;
@@ -140,6 +145,7 @@ public class DisputeService {
 		this.holds = holds;
 		this.payments = payments;
 		this.refunds = refunds;
+		this.sellerRefunds = sellerRefunds;
 		this.reviews = reviews;
 		this.penalties = penalties;
 		this.sanctions = sanctions;
@@ -183,7 +189,7 @@ public class DisputeService {
 			@Nullable UUID appointmentId, UUID raisedBy, UUID againstUserId, String reasonCode, String description,
 			DisputeStatus status, List<DisputeAction> resolutionActions, @Nullable String resolutionNote,
 			Instant createdAt, @Nullable Instant resolvedAt, @Nullable Instant withdrawnAt,
-			List<EvidenceView> myEvidence) {
+			List<EvidenceView> myEvidence, @Nullable RefundView sellerRefund) {
 
 	}
 
@@ -205,7 +211,8 @@ public class DisputeService {
 			List<DisputeAction> resolutionActions, @Nullable String resolutionNote, @Nullable UUID resolvedBy,
 			@Nullable UUID approvedBy, boolean reputationReversed, Instant createdAt, @Nullable Instant resolvedAt,
 			@Nullable Instant withdrawnAt, long version, @Nullable TransactionSnapshot transaction,
-			@Nullable PaymentSummary payment, List<EvidenceView> evidence) {
+			@Nullable PaymentSummary payment, List<EvidenceView> evidence, @Nullable RefundView sellerRefund,
+			@Nullable SettlementOptions settlementOptions) {
 
 	}
 
@@ -215,7 +222,7 @@ public class DisputeService {
 	 * @param awaitingApproval true for the Finance queue
 	 */
 	public record QueueFilter(@Nullable DisputeStatus status, @Nullable DisputeType type,
-			@Nullable Boolean awaitingApproval) {
+			@Nullable Boolean awaitingApproval, @Nullable Boolean refundNeedsReview) {
 
 	}
 
@@ -223,7 +230,12 @@ public class DisputeService {
 	 * UC-AD-06 step 4.
 	 */
 	public record Decision(UUID moderatorId, long version, DisputeOutcome outcome, Set<DisputeAction> actions,
-			@Nullable String note) {
+			@Nullable String note, boolean paymentVerified) {
+
+		public Decision(UUID moderatorId, long version, DisputeOutcome outcome, Set<DisputeAction> actions,
+				@Nullable String note) {
+			this(moderatorId, version, outcome, actions, note, false);
+		}
 
 		public Decision {
 			actions = Set.copyOf(actions);
@@ -327,8 +339,8 @@ public class DisputeService {
 		Keyset after = Keyset.oldestFirst(last);
 		int afterRank = last == null ? -1 : disputes.queueRankOf(last.id()).orElse(1);
 		List<Dispute> fetched = disputes.findQueuePage(filter.status(), filter.type(),
-				Boolean.TRUE.equals(filter.awaitingApproval()), afterRank, after.at(), after.id(),
-				PageRequest.ofSize(limit + 1));
+				Boolean.TRUE.equals(filter.awaitingApproval()), Boolean.TRUE.equals(filter.refundNeedsReview()),
+				afterRank, after.at(), after.id(), PageRequest.ofSize(limit + 1));
 		Map<UUID, String> names = namesOf(fetched);
 		return CursorPage.of(fetched, limit, dispute -> new Cursor(dispute.getCreatedAt(), dispute.getId()))
 			.map(dispute -> adminViewOf(dispute, false, names));
@@ -394,13 +406,14 @@ public class DisputeService {
 				now);
 		if (step == ResolutionStep.AWAITING_APPROVAL) {
 			DisputeProposal proposal = dispute.proposal().orElseThrow();
-			requireRefundable(dispute, proposal.actions());
+			requireHeldSettlement(dispute, proposal.actions());
 			audit.record(AuditRecord
 				.of(decision.moderatorId(), ModerationAuditAction.DISPUTE_PROPOSED.name(), DISPUTE_TARGET, disputeId)
 				.withAfter(Map.of(OUTCOME, proposal.outcome().name(), ACTIONS, namesOf(proposal.actions())))
 				.withReason(proposal.note()));
 			return adminViewOf(disputes.saveAndFlush(dispute), true);
 		}
+		applyDirectSettlement(dispute, decision, now);
 		Optional<UUID> sanctionId = applyOutcome(dispute, decision.moderatorId(), now);
 		audit.record(
 				resolvedRecord(dispute, decision.moderatorId(), ModerationAuditAction.DISPUTE_RESOLVED, sanctionId));
@@ -418,7 +431,7 @@ public class DisputeService {
 		DisputeActions proposed = dispute.proposal()
 			.map(DisputeProposal::actions)
 			.orElseThrow(() -> noProposal(dispute));
-		requireRefundable(dispute, proposed);
+		requireHeldSettlement(dispute, proposed);
 		Instant now = clock.instant();
 		dispute.approveProposal(financeId, now);
 		Optional<UUID> sanctionId = applyOutcome(dispute, Objects.requireNonNull(dispute.getResolvedBy()), now);
@@ -565,8 +578,16 @@ public class DisputeService {
 				holds.settle(dispute.getTransactionId(), DisputeSettlement.CANCEL, moderatorId, note);
 			}
 			else {
-				refunds.request(dispute.getTransactionId(), RefundReason.DISPUTE_UPHELD, moderatorId);
+				RefundOutcome result = refunds.request(dispute.getTransactionId(), RefundReason.DISPUTE_UPHELD,
+						moderatorId);
+				if (result == RefundOutcome.NOTHING_TO_REFUND || result == RefundOutcome.CLOSED_WITHOUT_MONEY) {
+					throw noHeldMoney();
+				}
 			}
+		}
+		else if (accepted
+				&& (actions.contains(DisputeAction.SELLER_REFUND) || actions.contains(DisputeAction.CANCEL_TRADE))) {
+			holds.settle(dispute.getTransactionId(), DisputeSettlement.CANCEL, moderatorId, note);
 		}
 		else if (actions.contains(DisputeAction.RELEASE) && accepted) {
 			holds.settle(dispute.getTransactionId(), DisputeSettlement.COMPLETE, moderatorId, note);
@@ -579,17 +600,99 @@ public class DisputeService {
 	/**
 	 * UC-AD-06 E3, checked when REFUND is proposed and again when it is approved.
 	 */
-	private void requireRefundable(Dispute dispute, DisputeActions actions) {
-		if (!actions.contains(DisputeAction.REFUND)) {
+	private void requireHeldSettlement(Dispute dispute, DisputeActions actions) {
+		if (!actions.movesMoney()) {
 			return;
 		}
-		payments.latestForTransaction(dispute.getTransactionId())
-			.filter(payment -> RELEASED.equals(payment.status()))
-			.ifPresent(payment -> {
-				throw new ConflictException(ErrorCodes.PAYMENT_ALREADY_RELEASED,
-						"The money was already paid out to the seller.",
-						Map.of("paymentId", payment.paymentId().toString()));
-			});
+		PaymentSummary payment = payments.latestForTransaction(dispute.getTransactionId()).orElse(null);
+		if (payment != null && "SAFE_PAYMENT".equals(payment.method()) && RELEASED.equals(payment.status())) {
+			throw new ConflictException(ErrorCodes.PAYMENT_ALREADY_RELEASED,
+					"The money was already paid out to the seller.",
+					Map.of("paymentId", payment.paymentId().toString()));
+		}
+		if (!holdsSafePayment(payment)) {
+			throw noHeldMoney();
+		}
+		if (actions.contains(DisputeAction.RELEASE) && transactions.find(dispute.getTransactionId())
+			.filter(trade -> TransactionSnapshot.ACCEPTED.equals(trade.status()))
+			.isEmpty()) {
+			throw new ConflictException(ErrorCodes.INVALID_DISPUTE_ACTION, "Only an accepted trade can be released.");
+		}
+	}
+
+	private static ConflictException noHeldMoney() {
+		return new ConflictException(ErrorCodes.NO_HELD_MONEY, "There is no held Safe Payment to refund.");
+	}
+
+	private static boolean holdsSafePayment(@Nullable PaymentSummary payment) {
+		return payment != null && "SAFE_PAYMENT".equals(payment.method()) && "SUCCEEDED_HELD".equals(payment.status());
+	}
+
+	private void applyDirectSettlement(Dispute dispute, Decision decision, Instant now) {
+		boolean sellerRefund = decision.actions().contains(DisputeAction.SELLER_REFUND);
+		DisputeAction action = sellerRefund ? DisputeAction.SELLER_REFUND : DisputeAction.CANCEL_TRADE;
+		if (!decision.actions().contains(action)) {
+			return;
+		}
+		if (decision.outcome() != DisputeOutcome.UPHELD) {
+			throw new UnprocessableRequestException(ErrorCodes.INVALID_DISPUTE_ACTION,
+					"A direct repayment or cancellation requires an upheld dispute.");
+		}
+		TransactionSnapshot trade = transactions.find(dispute.getTransactionId()).orElseThrow(DisputeService::notFound);
+		PaymentSummary payment = payments.latestForTransaction(trade.id()).orElse(null);
+		SettlementOptions options = settlementOptions(dispute.getType(), trade, payment);
+		if (!options.actions().contains(action)) {
+			throw new ConflictException(ErrorCodes.INVALID_DISPUTE_ACTION,
+					"This repayment or cancellation is unavailable for the current payment and trade.");
+		}
+		if (sellerRefund) {
+			if (options.sellerRefundNeedsVerification() && !decision.paymentVerified()) {
+				throw new UnprocessableRequestException(ErrorCodes.INVALID_DISPUTE_ACTION,
+						"Confirm that you verified the buyer actually paid the seller.");
+			}
+			PaymentSummary transfer = isTransfer(payment) ? payment : null;
+			sellerRefunds.create(dispute, trade, transfer == null ? null : transfer.paymentId(),
+					transfer == null ? trade.price() : transfer.amount(), now);
+		}
+	}
+
+	private SettlementOptions settlementOptions(DisputeType type, @Nullable TransactionSnapshot trade,
+			@Nullable PaymentSummary payment) {
+		if (!type.involvesMoney() || trade == null) {
+			return new SettlementOptions(List.of(), false);
+		}
+		boolean accepted = TransactionSnapshot.ACCEPTED.equals(trade.status());
+		if (holdsSafePayment(payment)) {
+			return new SettlementOptions(
+					accepted ? List.of(DisputeAction.REFUND, DisputeAction.RELEASE) : List.of(DisputeAction.REFUND),
+					false);
+		}
+		if ("SAFE_PAYMENT".equals(trade.paymentMethod())
+				|| (payment != null && "SAFE_PAYMENT".equals(payment.method()))) {
+			boolean unpaid = payment == null || Set.of("PENDING", "FAILED", "EXPIRED").contains(payment.status());
+			return new SettlementOptions(accepted && unpaid ? List.of(DisputeAction.CANCEL_TRADE) : List.of(), false);
+		}
+		if (trade.price() <= 0 && !isTransfer(payment)) {
+			return new SettlementOptions(accepted ? List.of(DisputeAction.CANCEL_TRADE) : List.of(), false);
+		}
+		if (sellerRefunds.existsForTrade(trade.id())) {
+			return new SettlementOptions(List.of(), false);
+		}
+		boolean recordedPayment = payment != null && isTransfer(payment)
+				&& "CONFIRMED_BY_SELLER".equals(payment.status())
+				|| "CASH".equals(trade.paymentMethod()) && trade.isCompleted();
+		if (recordedPayment) {
+			return new SettlementOptions(List.of(DisputeAction.SELLER_REFUND), false);
+		}
+		return new SettlementOptions(accepted ? List.of(DisputeAction.SELLER_REFUND, DisputeAction.CANCEL_TRADE)
+				: List.of(DisputeAction.SELLER_REFUND), true);
+	}
+
+	private static boolean isTransfer(@Nullable PaymentSummary payment) {
+		return payment != null && "BANK_TRANSFER_QR".equals(payment.method());
+	}
+
+	public record SettlementOptions(List<DisputeAction> actions, boolean sellerRefundNeedsVerification) {
 	}
 
 	private void publishResolved(Dispute dispute, Instant now) {
@@ -668,7 +771,9 @@ public class DisputeService {
 				dispute.getReviewId(), dispute.getAppointmentId(), dispute.getRaisedBy(), dispute.getAgainstUserId(),
 				dispute.getReasonCode(), dispute.getDescription(), dispute.getStatus(),
 				listOf(dispute.resolutionActions()), dispute.getResolutionNote(), dispute.getCreatedAt(),
-				dispute.getResolvedAt(), dispute.getWithdrawnAt(), mine);
+				dispute.getResolvedAt(), dispute.getWithdrawnAt(), mine,
+				dispute.resolutionActions().contains(DisputeAction.SELLER_REFUND)
+						? sellerRefunds.view(dispute.getId(), userId, true).orElse(null) : null);
 	}
 
 	private AdminDisputeView adminViewOf(Dispute dispute, boolean withDetail) {
@@ -691,15 +796,20 @@ public class DisputeService {
 			.orElse(null);
 		List<EvidenceView> evidence = withDetail
 				? evidenceItems.ofDispute(dispute.getId()).stream().map(this::evidenceViewOf).toList() : List.of();
+		TransactionSnapshot transaction = withDetail ? transactions.find(dispute.getTransactionId()).orElse(null)
+				: null;
+		PaymentSummary payment = withDetail ? payments.latestForTransaction(dispute.getTransactionId()).orElse(null)
+				: null;
 		return new AdminDisputeView(dispute.getId(), dispute.getType(), dispute.getTransactionId(),
 				dispute.getReviewId(), dispute.getAppointmentId(), dispute.getPaymentId(), dispute.getRaisedBy(),
 				names.get(dispute.getRaisedBy()), dispute.getAgainstUserId(), names.get(dispute.getAgainstUserId()),
 				dispute.getReasonCode(), dispute.getDescription(), dispute.getStatus(), dispute.getAssignedTo(),
 				proposal, listOf(dispute.resolutionActions()), dispute.getResolutionNote(), dispute.getResolvedBy(),
 				dispute.getApprovedBy(), dispute.isReputationReversed(), dispute.getCreatedAt(),
-				dispute.getResolvedAt(), dispute.getWithdrawnAt(), dispute.getVersion(),
-				withDetail ? transactions.find(dispute.getTransactionId()).orElse(null) : null,
-				withDetail ? payments.latestForTransaction(dispute.getTransactionId()).orElse(null) : null, evidence);
+				dispute.getResolvedAt(), dispute.getWithdrawnAt(), dispute.getVersion(), transaction, payment, evidence,
+				dispute.resolutionActions().contains(DisputeAction.SELLER_REFUND)
+						? sellerRefunds.view(dispute.getId(), null, withDetail).orElse(null) : null,
+				withDetail ? settlementOptions(dispute.getType(), transaction, payment) : null);
 	}
 
 	private EvidenceView evidenceViewOf(EvidenceItem item) {

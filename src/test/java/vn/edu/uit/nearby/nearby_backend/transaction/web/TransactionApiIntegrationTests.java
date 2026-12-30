@@ -505,7 +505,7 @@ class TransactionApiIntegrationTests extends TradeTestSupport {
 		}
 
 		@Test
-		void displaysOnlySharedStatusToThePartiesAndUsesTheNewestFixes() throws Exception {
+		void displaysSharedStatusAndPrivateReceiptAndUsesTheNewestFixes() throws Exception {
 			progress(attendee).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WAITING"));
 			checkInAt(attendee, 10.7706);
 			progress(partner).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WAITING"));
@@ -518,7 +518,8 @@ class TransactionApiIntegrationTests extends TradeTestSupport {
 			JsonNode result = read(progress(attendee).andExpect(status().isOk())
 				.andExpect(jsonPath("$.appointmentId").value(appointmentId))
 				.andExpect(jsonPath("$.status").value("BOTH_NEAR_MEETING")));
-			assertThat(result.size()).isEqualTo(2);
+			assertThat(result.size()).isEqualTo(3);
+			assertThat(result.has("myRecordedAt")).isTrue();
 			progress(partner).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("BOTH_NEAR_MEETING"));
 			progress(UUID.randomUUID()).andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("APPOINTMENT_NOT_FOUND"));

@@ -125,6 +125,23 @@ public abstract class ModerationTestSupport {
 		return id;
 	}
 
+	protected void heldPayment(UUID transactionId) {
+		UUID paymentId = UUID.randomUUID();
+		jdbc.sql("""
+				INSERT INTO payments (id, transaction_id, payer_id, payee_id, method, status, amount,
+				                      provider, gateway_order_id, gateway_txn_id, succeeded_at)
+				SELECT :payment, id, buyer_id, seller_id, 'SAFE_PAYMENT', 'SUCCEEDED_HELD', current_price,
+				       'SANDBOX', :gateway, :gateway, now() FROM transactions WHERE id = :transaction
+				""")
+			.param("payment", paymentId)
+			.param("gateway", paymentId.toString())
+			.param("transaction", transactionId)
+			.update();
+		jdbc.sql("UPDATE transactions SET payment_method='SAFE_PAYMENT', payment_status='SUCCEEDED_HELD' WHERE id=:id")
+			.param("id", transactionId)
+			.update();
+	}
+
 	protected void endedAt(UUID transactionId, Instant at) {
 		jdbc.sql("""
 				UPDATE transactions SET completed_at = CASE WHEN status = 'COMPLETED' THEN CAST(:at AS timestamptz) END,

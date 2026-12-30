@@ -16,6 +16,7 @@ import vn.edu.uit.nearby.nearby_backend.chat.notification.domain.SourceEventId;
 import vn.edu.uit.nearby.nearby_backend.moderation.AppealDecided;
 import vn.edu.uit.nearby.nearby_backend.moderation.DisputeOpened;
 import vn.edu.uit.nearby.nearby_backend.moderation.DisputeResolved;
+import vn.edu.uit.nearby.nearby_backend.moderation.SellerRefundNotice;
 import vn.edu.uit.nearby.nearby_backend.moderation.DisputeWithdrawn;
 import vn.edu.uit.nearby.nearby_backend.moderation.ReportDismissed;
 import vn.edu.uit.nearby.nearby_backend.moderation.ReportUpheld;
@@ -96,6 +97,12 @@ class ModerationNotifications {
 		String outcome = UPHELD.equals(e.outcome()) ? "khiếu nại được chấp nhận" : "khiếu nại không được chấp nhận";
 		notifyDispute(e.raisedBy(), e.disputeId(), e.transactionId(), outcome, "DisputeResolved", e.occurredAt());
 		notifyDispute(e.againstUserId(), e.disputeId(), e.transactionId(), outcome, "DisputeResolved", e.occurredAt());
+	}
+
+	@ApplicationModuleListener
+	void onSellerRefundNotice(SellerRefundNotice notice) {
+		notifyDispute(notice.recipient(), notice.disputeId(), notice.transactionId(), notice.message(),
+				"SellerRefund:" + notice.message(), notice.occurredAt());
 	}
 
 	@ApplicationModuleListener

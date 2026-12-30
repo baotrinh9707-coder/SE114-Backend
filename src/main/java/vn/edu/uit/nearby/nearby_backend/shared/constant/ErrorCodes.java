@@ -2,6 +2,14 @@ package vn.edu.uit.nearby.nearby_backend.shared.constant;
 
 public final class ErrorCodes {
 
+	public static final String NO_HELD_MONEY = "NO_HELD_MONEY";
+
+	public static final String SELLER_REFUND_NOT_FOUND = "SELLER_REFUND_NOT_FOUND";
+
+	public static final String SELLER_REFUND_STATUS_CONFLICT = "SELLER_REFUND_STATUS_CONFLICT";
+
+	public static final String SELLER_REFUND_ACCOUNT_REQUIRED = "SELLER_REFUND_ACCOUNT_REQUIRED";
+
 	public static final String PROBLEM_TYPE_BASE = "https://nearby.uit.edu.vn/problems/";
 
 	public static final String UNAUTHENTICATED = "UNAUTHENTICATED";

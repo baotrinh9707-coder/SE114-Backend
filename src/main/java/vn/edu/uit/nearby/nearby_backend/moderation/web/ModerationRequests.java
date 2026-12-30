@@ -174,7 +174,7 @@ final class ModerationRequests {
 	record DisputeResolution(@NotNull Long version, @NotNull DisputeOutcome outcome,
 			@Schema(description = "REFUND or RELEASE make it a proposal for Finance") @Size(
 					max = 5) @Nullable List<@NotNull DisputeAction> actions,
-			@Size(max = 1000) @Nullable String note) {
+			@Size(max = 1000) @Nullable String note, @Nullable Boolean paymentVerified) {
 
 		List<DisputeAction> chosenActions() {
 			return actions == null ? List.of() : actions;

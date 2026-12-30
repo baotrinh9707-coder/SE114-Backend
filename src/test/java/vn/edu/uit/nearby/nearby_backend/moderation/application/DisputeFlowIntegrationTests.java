@@ -221,6 +221,7 @@ class DisputeFlowIntegrationTests extends ModerationTestSupport {
 		void refundsAfterApproval() {
 			UUID buyer = user();
 			UUID transactionId = transaction(buyer, user(), "ACCEPTED");
+			heldPayment(transactionId);
 			PartyDisputeView dispute = disputes.open(transactionDispute(buyer, transactionId));
 
 			AdminDisputeView proposed = decide(dispute.id(), DisputeOutcome.UPHELD, Set.of(DisputeAction.REFUND));
@@ -247,6 +248,7 @@ class DisputeFlowIntegrationTests extends ModerationTestSupport {
 		void releasesAfterApproval() {
 			UUID buyer = user();
 			UUID transactionId = transaction(buyer, user(), "ACCEPTED");
+			heldPayment(transactionId);
 			PartyDisputeView dispute = disputes.open(transactionDispute(buyer, transactionId));
 			AdminDisputeView proposed = decide(dispute.id(), DisputeOutcome.REJECTED, Set.of(DisputeAction.RELEASE));
 
@@ -261,6 +263,7 @@ class DisputeFlowIntegrationTests extends ModerationTestSupport {
 		void rejectsProposal() {
 			UUID buyer = user();
 			UUID transactionId = transaction(buyer, user(), "ACCEPTED");
+			heldPayment(transactionId);
 			PartyDisputeView dispute = disputes.open(transactionDispute(buyer, transactionId));
 			AdminDisputeView proposed = decide(dispute.id(), DisputeOutcome.UPHELD, Set.of(DisputeAction.REFUND));
 
@@ -317,10 +320,12 @@ class DisputeFlowIntegrationTests extends ModerationTestSupport {
 		@DisplayName("W07: the Finance queue lists disputes waiting for approval")
 		void listsAwaitingApproval() {
 			UUID buyer = user();
-			PartyDisputeView dispute = disputes.open(transactionDispute(buyer, transaction(buyer, user(), "ACCEPTED")));
+			UUID transactionId = transaction(buyer, user(), "ACCEPTED");
+			heldPayment(transactionId);
+			PartyDisputeView dispute = disputes.open(transactionDispute(buyer, transactionId));
 			decide(dispute.id(), DisputeOutcome.UPHELD, Set.of(DisputeAction.REFUND));
 
-			List<AdminDisputeView> waiting = disputes.page(new QueueFilter(null, null, true), null, 100).items();
+			List<AdminDisputeView> waiting = disputes.page(new QueueFilter(null, null, true, null), null, 100).items();
 
 			assertThat(waiting).extracting(AdminDisputeView::id).contains(dispute.id());
 			assertThat(waiting).allMatch(item -> item.proposal() != null);
@@ -342,7 +347,7 @@ class DisputeFlowIntegrationTests extends ModerationTestSupport {
 			List<UUID> order = new ArrayList<>();
 			String cursor = null;
 			do {
-				CursorPage<AdminDisputeView> page = disputes.page(new QueueFilter(null, null, null), cursor, 7);
+				CursorPage<AdminDisputeView> page = disputes.page(new QueueFilter(null, null, null, null), cursor, 7);
 				page.items().forEach(item -> order.add(item.id()));
 				cursor = page.nextCursor();
 			}

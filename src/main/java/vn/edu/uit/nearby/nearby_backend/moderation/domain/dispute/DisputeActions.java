@@ -25,10 +25,10 @@ public record DisputeActions(Set<DisputeAction> actions) {
 	 * @throws UnprocessableRequestException 422 {@code INVALID_DISPUTE_ACTION}
 	 */
 	public static DisputeActions forType(DisputeType type, Set<DisputeAction> actions) {
-		if (actions.contains(DisputeAction.REFUND) && actions.contains(DisputeAction.RELEASE)) {
-			throw invalid("REFUND and RELEASE exclude each other.", type);
+		if (actions.stream().filter(DisputeAction::choosesSettlement).count() > 1) {
+			throw invalid("Select only one transaction settlement action.", type);
 		}
-		if (!type.involvesMoney() && actions.stream().anyMatch(DisputeAction::movesMoney)) {
+		if (!type.involvesMoney() && actions.stream().anyMatch(DisputeAction::choosesSettlement)) {
 			throw invalid("A " + type.name() + " dispute has no money to refund or release.", type);
 		}
 		if (type != DisputeType.REVIEW && actions.contains(DisputeAction.HIDE_REVIEW)) {

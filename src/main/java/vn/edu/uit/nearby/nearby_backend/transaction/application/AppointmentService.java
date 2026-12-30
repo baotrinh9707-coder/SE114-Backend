@@ -2,10 +2,12 @@ package vn.edu.uit.nearby.nearby_backend.transaction.application;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -175,18 +177,20 @@ public class AppointmentService {
 				|| fixTime.isAfter(now.plus(MAX_CLOCK_SKEW))) {
 			throw staleFix();
 		}
-		if (!checkIns.saveFix(appointmentId, userId, point, accuracyMeters, fixTime, now)) {
+		Instant recordedAt = now.truncatedTo(ChronoUnit.MICROS);
+		if (!checkIns.saveFix(appointmentId, userId, point, accuracyMeters, fixTime, recordedAt)) {
 			throw staleFix();
 		}
-		return new CheckInReceipt(appointmentId, now);
+		return new CheckInReceipt(appointmentId, recordedAt);
 	}
 
 	public CheckInProgress checkInProgress(UUID userId, UUID appointmentId) {
 		Locked locked = lock(userId, appointmentId);
 		requireConfirmedMeeting(locked);
 		Appointment meeting = locked.appointment();
+		Instant myRecordedAt = checkIns.recordedAt(appointmentId, userId).orElse(null);
 		if (meeting.placePoint() == null) {
-			return new CheckInProgress(appointmentId, CheckInStatus.NO_MEETING_POINT);
+			return new CheckInProgress(appointmentId, CheckInStatus.NO_MEETING_POINT, myRecordedAt);
 		}
 		CheckInWindow window = checkInWindow(meeting);
 		CheckInStatus status = checkIns
@@ -194,7 +198,7 @@ public class AppointmentService {
 					window.closesAt(), CHECK_IN_RADIUS_METERS)
 			.map(near -> near ? CheckInStatus.BOTH_NEAR_MEETING : CheckInStatus.OUTSIDE_RANGE)
 			.orElse(CheckInStatus.WAITING);
-		return new CheckInProgress(appointmentId, status);
+		return new CheckInProgress(appointmentId, status, myRecordedAt);
 	}
 
 	private CheckInWindow requireCheckIn(Locked locked, UUID userId, Instant now) {
@@ -271,7 +275,7 @@ public class AppointmentService {
 
 	}
 
-	public record CheckInProgress(UUID appointmentId, CheckInStatus status) {
+	public record CheckInProgress(UUID appointmentId, CheckInStatus status, @Nullable Instant myRecordedAt) {
 
 	}
 
