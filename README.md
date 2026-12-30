@@ -2,44 +2,54 @@
 
 Nearby is an Android-first marketplace for buying and selling second-hand goods in GPS-verified areas. This repository contains the backend for the SE114 Introduction to Mobile Applications project by team Prompt AI. It uses Java 25, Spring Boot 4.1, Spring Modulith, and PostgreSQL with PostGIS.
 
-Frontend clients for Android and the Admin Console live in [SE114-android](https://github.com/antss50/SE114-android/tree/dev).
+Frontend clients for Android and the Admin Console live in [SE114-android](https://github.com/antss50/SE114-android).
 
-## Repository layout
+## Cấu trúc thư mục
 
 ```text
 SE114-Backend/
-├── README.md                              # Setup, architecture and test commands
+├── README.md                              # Cách chạy, kiến trúc và lệnh kiểm thử
 ├── src/
 │   ├── main/
 │   │   ├── java/vn/edu/uit/nearby/nearby_backend/
-│   │   │   ├── identity/                  # Accounts, sessions and admin access
-│   │   │   ├── areaverification/          # GPS checks and verified areas
-│   │   │   ├── listing/                   # Listings, categories, images and search
-│   │   │   ├── transaction/               # Offers, appointments and check-in
-│   │   │   ├── chat/                      # Conversations and notifications
-│   │   │   ├── payment/                   # Payments, refunds, payouts and ledger
-│   │   │   ├── reputation/                # Reviews and reputation scores
-│   │   │   ├── moderation/                # Reports, disputes, sanctions and appeals
-│   │   │   └── shared/                    # Security, storage and common web utilities
+│   │   │   ├── identity/                  # Tài khoản, phiên đăng nhập và quyền quản trị
+│   │   │   ├── areaverification/          # Xác minh GPS và quản lý khu vực
+│   │   │   ├── listing/                   # Tin đăng, danh mục, hình ảnh và tìm kiếm
+│   │   │   ├── transaction/               # Đề nghị mua, lịch hẹn và check-in
+│   │   │   ├── chat/                      # Tin nhắn và thông báo
+│   │   │   ├── payment/                   # Thanh toán, hoàn tiền và sổ cái
+│   │   │   ├── reputation/                # Đánh giá và điểm uy tín
+│   │   │   ├── moderation/                # Báo cáo, tranh chấp và xử lý vi phạm
+│   │   │   └── shared/                    # Bảo mật, lưu trữ và tiện ích dùng chung
 │   │   └── resources/
-│   │       ├── application.yml            # Spring Boot configuration
-│   │       └── db/migration/               # Flyway database migrations
-│   └── test/                              # Unit and integration tests
+│   │       ├── application.yml            # Cấu hình Spring Boot
+│   │       ├── db/migration/               # Các bản cập nhật cơ sở dữ liệu Flyway
+│   │       └── payment/banks.json          # Danh mục ngân hàng
+│   └── test/                              # Unit test và integration test theo module
+│       ├── java/vn/edu/uit/nearby/nearby_backend/
+│       └── resources/db/                  # Dữ liệu DB dùng khi test
 ├── docs/
-│   ├── api/                               # REST, STOMP and OpenAPI contracts
-│   ├── postman/                           # API request collections
-│   ├── demo/                              # Demo setup and walkthrough
-│   └── plans/                             # Feature and architecture plans
-├── deploy/                                # Deployment Compose, Nginx and monitoring
-├── demo/backup/                           # Seeded data for the demo environment
-├── scripts/demo/                          # Demo seeding, verification and backup tools
-├── .env.example                           # Local server environment template
-├── compose.yaml                           # Local service dependencies
-├── compose.demo.yaml                      # Demo backend Compose overlay
-├── Dockerfile                             # Backend container build
-├── build.gradle.kts                       # Dependencies, build and verification tasks
-├── gradle/                                # Gradle Wrapper configuration
-└── .github/workflows/                     # Backend CI
+│   ├── setup-local.md                     # Hướng dẫn chạy backend trên máy
+│   ├── env-config.md                      # Các biến môi trường
+│   ├── api/                               # Đặc tả REST, STOMP và OpenAPI
+│   ├── postman/                           # Bộ request kiểm thử API
+│   ├── demo/                              # Hướng dẫn chạy và thao tác demo
+│   ├── plans/                             # Kế hoạch triển khai từng tính năng
+│   └── qa/                                # Kịch bản kiểm thử thủ công
+├── deploy/
+│   ├── docker-compose.yml                 # Các dịch vụ khi triển khai
+│   ├── nginx/                             # Reverse proxy cho API và WebSocket
+│   ├── prometheus/                        # Thu thập số liệu giám sát
+│   └── grafana/                           # Dashboard giám sát
+├── demo/backup/                           # Bản sao dữ liệu để khôi phục demo
+├── scripts/demo/                          # Nạp, kiểm tra và sao lưu dữ liệu demo
+├── .env.example                           # Mẫu biến môi trường cho máy dev
+├── compose.yaml                           # PostGIS, Redis, RabbitMQ và MinIO
+├── compose.demo.yaml                      # Cấu hình bổ sung để chạy demo
+├── Dockerfile                             # Đóng gói backend thành Docker image
+├── build.gradle.kts                       # Thư viện và lệnh build, test
+├── gradle/wrapper/                        # Cấu hình Gradle Wrapper
+└── .github/workflows/ci.yml               # Build và kiểm thử trên GitHub Actions
 ```
 
 ## Quick start
