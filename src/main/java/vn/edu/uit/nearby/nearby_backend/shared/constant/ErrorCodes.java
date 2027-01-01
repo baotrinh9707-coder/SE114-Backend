@@ -212,6 +212,8 @@ public final class ErrorCodes {
 
 	// Payment (FR-PM, plan docs/plans/payment-plan.md)
 
+	public static final String SAFE_PAYMENT_NOT_HELD = "SAFE_PAYMENT_NOT_HELD";
+
 	public static final String SAFE_PAYMENT_LIMIT = "SAFE_PAYMENT_LIMIT";
 
 	public static final String PAYMENT_ALREADY_INITIATED = "PAYMENT_ALREADY_INITIATED";

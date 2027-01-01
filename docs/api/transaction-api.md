@@ -2,6 +2,8 @@
 
 This is the contract of the `transaction` module (SRS 3.6, FR-TX; UC-TX-01..11, UC-LS-05; jobs UC-SY-02/03/06). There is no money in this module; payments are in the `payment` module (`docs/plans/payment-plan.md`). The plan, SRS readings and decisions (DEC-TX-1..22) are in [`../plans/transaction-plan.md`](../plans/transaction-plan.md).
 
+**Behaviour change:** 2027-01-01: while a chosen Safe Payment is not paid, `confirm-handover`, `confirm-receipt` and `mark-sold` (branch A) answer the new code `409 SAFE_PAYMENT_NOT_HELD`, and their buttons leave `actions`. Clients that show buttons from `actions` need no change. Safe Payment can no longer be chosen after a party confirmed (`409 CONFIRMATION_RECORDED`).
+
 ## Scope
 
 | Implemented (R1) | FR / UC |
@@ -51,7 +53,7 @@ Appointment (`tab:sm-appt`, C-15) has these transitions. Only one appointment pe
 - `CONFIRMED → SUPERSEDED | DONE | CANCELLED | NO_SHOW_REPORTED`
 - `NO_SHOW_REPORTED → NO_SHOW_CONFIRMED | DISPUTED`
 
-The `actions` array of the detail lists what the caller may send now: `ACCEPT`, `REJECT`, `WITHDRAW`, `CONFIRM_HANDOVER`, `CONFIRM_RECEIPT`, `MARK_SOLD`, `DENY_SALE`, `CANCEL`, `PROPOSE_APPOINTMENT`. Show only these buttons; the server still checks every command.
+The `actions` array of the detail lists what the caller may send now: `ACCEPT`, `REJECT`, `WITHDRAW`, `CONFIRM_HANDOVER`, `CONFIRM_RECEIPT`, `MARK_SOLD`, `DENY_SALE`, `CANCEL`, `PROPOSE_APPOINTMENT`. Show only these buttons; the server still checks every command. With `paymentMethod` SAFE_PAYMENT, `CONFIRM_HANDOVER`, `CONFIRM_RECEIPT` and `MARK_SOLD` appear only while `paymentStatus` is `SUCCEEDED_HELD`.
 
 ## Endpoint summary
 
@@ -114,6 +116,7 @@ The `actions` array of the detail lists what the caller may send now: `ACCEPT`, 
 2. The second confirmation completes the transaction; the listing becomes SOLD.
 3. After the first confirmation, `autoCompleteAt` shows when the system completes it (72 hours, UC-SY-03, `autoConfirmed: true`).
 4. Errors: `409 TRANSACTION_NOT_ACCEPTED`, `409 DISPUTE_OPEN` (on hold), `403 ACCESS_DENIED` (wrong side).
+5. Safe Payment: nobody can confirm until the platform holds the money. `409 SAFE_PAYMENT_NOT_HELD` (`paymentStatus`: `NONE`, `PENDING`, `FAILED`, `EXPIRED`…): reload A22; the buyer pays ([payment-api.md](payment-api.md) FP4) or switches to CASH or VietQR (FP1; not while the payment is PENDING); the seller sees "Người mua chưa thanh toán an toàn".
 
 ### FT6. Cancel (UC-TX-09; A22)
 

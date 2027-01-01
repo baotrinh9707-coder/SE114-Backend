@@ -40,6 +40,7 @@ Same as [`identity-api.md`](identity-api.md): JSON, `Authorization: Bearer`, RFC
 | `PAYMENT_METHOD_UNAVAILABLE` | 409 | `reason`: `FREE_ITEM`, `SELLER_HAS_NO_PAYOUT_ACCOUNT`, `NO_PROVIDER_AVAILABLE`, `METHOD_NOT_CHOSEN` | Show the reason, offer CASH |
 | `SAFE_PAYMENT_LIMIT` | 422 | Price outside 10 000–50 000 000 VND (`minVnd`, `maxVnd`) | Offer CASH or VietQR |
 | `PAYMENT_ALREADY_INITIATED` | 409 | A payment is QR_ISSUED, PENDING or held (`paymentId`, `status`) | Open that payment |
+| `CONFIRMATION_RECORDED` | 409 | Safe Payment chosen after a party confirmed the handover or receipt | Offer CASH or VietQR |
 | `GATEWAY_UNAVAILABLE` | 503 | The provider failed when creating the order | "Thử lại sau", offer CASH/VietQR |
 | `PAYMENT_NOT_FOUND` | 404 | Unknown payment or not a party | Back |
 | `PAYMENT_STATUS_CONFLICT` | 409 | The payment, refund or payout is not in the state the command needs (`status`) | Reload |
@@ -92,7 +93,7 @@ The transaction's `paymentStatus` (transaction API, A22) is a copy of the newest
 |---|---|---|---|---|
 | 1 | A22 after ACCEPTED (or `paymentStatus` FAILED/EXPIRED) | `GET /transactions/{id}/payment-options` | `options[]` with `enabled`, `disabledReason`, `fee`, `total`, `provider`; `chosenMethod`, `methodLocked`, `livePaymentId`, `transactionVersion` | 404: back |
 | 2 | A23 radio list; a disabled option shows its reason (`FREE_ITEM`: "Món tặng không cần thanh toán"; `SELLER_HAS_NO_PAYOUT_ACCOUNT`; `OUTSIDE_SAFE_PAYMENT_LIMITS`; `NO_PROVIDER_AVAILABLE`) | — | — | — |
-| 3 | Buyer picks | `PUT /transactions/{id}/payment-method` `{method, version: transactionVersion}` | New `PaymentOptions` | 409 `VERSION_CONFLICT`: reload step 1; 409 `PAYMENT_ALREADY_INITIATED`: open `livePaymentId`; 422 `SAFE_PAYMENT_LIMIT` |
+| 3 | Buyer picks | `PUT /transactions/{id}/payment-method` `{method, version: transactionVersion}` | New `PaymentOptions` | 409 `VERSION_CONFLICT`: reload step 1; 409 `PAYMENT_ALREADY_INITIATED`: open `livePaymentId`; 409 `CONFIRMATION_RECORDED`: Safe Payment was picked after a party confirmed, offer CASH or VietQR; 422 `SAFE_PAYMENT_LIMIT` |
 
 Keep `transactionVersion`: the transaction's `version` changes whenever the payment status copy changes, so reload A22 before other transaction commands. A transaction nobody chose completes as CASH.
 
@@ -143,6 +144,8 @@ sequenceDiagram
 | 4 | Back on the deep link (`VNPAY_RETURN_URL`, which only shows a result and changes nothing): show "Đang xác nhận thanh toán" and poll `GET /payments/{paymentId}` every 3–5 s for up to 2 minutes, or wait for the notification | `summary.status` SUCCEEDED_HELD: "Đã thanh toán (đang giữ hộ)" | FAILED (`failureCode`): offer a new attempt (step 2) or another method; EXPIRED: same |
 
 No IPN within 5 minutes: the backend asks the provider itself (FP6); after the link plus 5 minutes the payment is EXPIRED.
+
+Until the payment is SUCCEEDED_HELD neither party can confirm the trade: `409 SAFE_PAYMENT_NOT_HELD` ([transaction-api.md](transaction-api.md) FT5).
 
 ### FP5. Callback (UC-PM-07; providers only)
 

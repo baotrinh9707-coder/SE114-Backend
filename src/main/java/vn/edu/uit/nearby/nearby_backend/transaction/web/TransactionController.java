@@ -200,7 +200,7 @@ public class TransactionController {
 	@ApiResponse(responseCode = "404", description = "LISTING_NOT_FOUND")
 	@ApiResponse(responseCode = "409",
 			description = "LISTING_ALREADY_RESERVED: another buyer holds it | "
-					+ "INVALID_LISTING_STATE | COUNTERPART_UNAVAILABLE")
+					+ "INVALID_LISTING_STATE | COUNTERPART_UNAVAILABLE | SAFE_PAYMENT_NOT_HELD: paymentStatus")
 	@ApiResponse(responseCode = "422", description = "NOT_A_CHAT_PARTNER | INVALID_OFFER_PRICE")
 	public ResponseEntity<TransactionDetail> markSold(@Valid @RequestBody TradeRequests.MarkSold request,
 			@RequestHeader(HeaderNames.IDEMPOTENCY_KEY) UUID idempotencyKey) {
@@ -237,7 +237,8 @@ public class TransactionController {
 	@ApiResponse(responseCode = "200",
 			description = "Recorded; COMPLETED when the buyer had confirmed; repeating it changes nothing")
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: not the seller")
-	@ApiResponse(responseCode = "409", description = "TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN | VERSION_CONFLICT")
+	@ApiResponse(responseCode = "409", description = "TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN | VERSION_CONFLICT "
+			+ "| SAFE_PAYMENT_NOT_HELD: a chosen Safe Payment is unpaid, paymentStatus")
 	public TransactionDetail confirmHandover(@PathVariable UUID transactionId,
 			@Valid @RequestBody TradeRequests.VersionOnly request,
 			@RequestHeader(HeaderNames.IDEMPOTENCY_KEY) UUID idempotencyKey) {
@@ -252,7 +253,8 @@ public class TransactionController {
 	@ApiResponse(responseCode = "200",
 			description = "Recorded; COMPLETED when the seller had confirmed; repeating it changes nothing")
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: not the buyer")
-	@ApiResponse(responseCode = "409", description = "TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN | VERSION_CONFLICT")
+	@ApiResponse(responseCode = "409", description = "TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN | VERSION_CONFLICT "
+			+ "| SAFE_PAYMENT_NOT_HELD: a chosen Safe Payment is unpaid, paymentStatus")
 	public TransactionDetail confirmReceipt(@PathVariable UUID transactionId,
 			@Valid @RequestBody TradeRequests.VersionOnly request,
 			@RequestHeader(HeaderNames.IDEMPOTENCY_KEY) UUID idempotencyKey) {

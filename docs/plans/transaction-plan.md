@@ -105,6 +105,7 @@ V16.1 adds `transactions_accepted_listing_uq` to the current schema for W07-C. K
 | `LISTING_ALREADY_RESERVED` | 409 | A second accept, reservation or sale marking (BR-04) |
 | `TRANSACTION_NOT_ACCEPTED` | 409 | Confirm, cancel or schedule when not ACCEPTED |
 | `CONFIRMATION_RECORDED` | 409 | Cancel after a confirmation (use a dispute) |
+| `SAFE_PAYMENT_NOT_HELD` | 409 | Confirm or mark sold while a chosen Safe Payment is unpaid (R10) |
 | `DISPUTE_OPEN` | 409 | Confirm or cancel while a dispute holds the transaction |
 | `SALE_DENY_WINDOW_CLOSED` | 409 | Deny a marked sale after 72 h |
 | `COUNTERPART_UNAVAILABLE` | 409 | The chosen buyer is locked (UC-LS-05 E4) |
@@ -156,6 +157,7 @@ Readings of the SRS taken without a question (tell the user, record in the statu
 - **R6 — Late cancellation.** `late_cancellation = true` when the cancel is less than `trade.late_cancel_hours` before a CONFIRMED appointment; the penalty (−2) is Reputation's after the 7-day contest window (BR-13); Transaction only publishes `LateCancellationRecorded`.
 - **R7 — LISTING_NOT_AVAILABLE and INVALID_LISTING_STATE.** The SRS uses the first in UC-TX-01 E5 and the second in UC-LS-05 E2; each is used where its use case says.
 - **R8 — Method change.** Changing the method voids a QR_ISSUED payment; after a Safe Payment is PENDING or HELD it is 409 `PAYMENT_ALREADY_INITIATED`.
+- **R10 — Safe Payment before completion (2027-01-01).** FR-TX-08 names no payment condition, but completing with an unpaid Safe Payment leaves nothing to release (BR-11). So confirmations and mark-sold need `SUCCEEDED_HELD` when the method is SAFE_PAYMENT, and Safe Payment cannot be chosen after a confirmation, because the 72 h auto-completion already runs. Written from the plans and contracts; the LaTeX was not at hand, so check it against FR-TX-08 and FR-PM-04.
 - **R9 — Webhook endpoint.** `POST /api/v1/payments/webhooks/{provider}` is public (no JWT), protected by HMAC, the 5-minute window and an optional IP allow-list property; the answer follows the provider's contract.
 
 ## Payment providers: several behind one port, ZaloPay first (decision D6)

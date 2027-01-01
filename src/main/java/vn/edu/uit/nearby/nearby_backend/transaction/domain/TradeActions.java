@@ -60,12 +60,13 @@ public final class TradeActions {
 		if (t.getStatus() != TransactionStatus.ACCEPTED || t.isOnHold()) {
 			return actions;
 		}
+		boolean confirmable = !t.isAwaitingSafePayment();
 		if (role == TradeRole.SELLER) {
-			addIf(actions, t.getSellerConfirmedAt() == null, CONFIRM_HANDOVER);
-			addIf(actions, t.getSaleMarkedAt() == null, MARK_SOLD);
+			addIf(actions, confirmable && t.getSellerConfirmedAt() == null, CONFIRM_HANDOVER);
+			addIf(actions, confirmable && t.getSaleMarkedAt() == null, MARK_SOLD);
 		}
 		else {
-			addIf(actions, t.getBuyerConfirmedAt() == null, CONFIRM_RECEIPT);
+			addIf(actions, confirmable && t.getBuyerConfirmedAt() == null, CONFIRM_RECEIPT);
 			Instant markedAt = t.getSaleMarkedAt();
 			addIf(actions, markedAt != null && t.getBuyerConfirmedAt() == null
 					&& now.isBefore(markedAt.plus(timings.saleDenyWindow())), DENY_SALE);

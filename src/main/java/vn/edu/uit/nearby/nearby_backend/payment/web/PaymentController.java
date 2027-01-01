@@ -87,7 +87,8 @@ public class PaymentController {
 	@ApiResponse(responseCode = "409",
 			description = "TRANSACTION_NOT_ACCEPTED | VERSION_CONFLICT: currentVersion | PAYMENT_ALREADY_INITIATED: a Safe "
 					+ "Payment is PENDING or held, paymentId | PAYMENT_METHOD_UNAVAILABLE: reason (FREE_ITEM, "
-					+ "SELLER_HAS_NO_PAYOUT_ACCOUNT, NO_PROVIDER_AVAILABLE)")
+					+ "SELLER_HAS_NO_PAYOUT_ACCOUNT, NO_PROVIDER_AVAILABLE) "
+					+ "| CONFIRMATION_RECORDED: Safe Payment after a party confirmed")
 	@ApiResponse(responseCode = "422", description = "SAFE_PAYMENT_LIMIT: price outside 10 000-50 000 000 VND")
 	public PaymentOptions choose(@PathVariable UUID transactionId,
 			@Valid @RequestBody ChoosePaymentMethodRequest request) {

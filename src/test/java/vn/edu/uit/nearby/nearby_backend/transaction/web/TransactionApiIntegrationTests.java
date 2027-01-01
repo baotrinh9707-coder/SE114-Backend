@@ -153,6 +153,33 @@ class TransactionApiIntegrationTests extends TradeTestSupport {
 		}
 
 		@Test
+		@DisplayName("an unpaid Safe Payment blocks both confirmations (409 SAFE_PAYMENT_NOT_HELD) until it is held")
+		void unpaidSafePayment() throws Exception {
+			String id = acceptedOffer();
+			setSafePayment(id, "PENDING");
+			long version = read(mvc.perform(as(seller, get(BASE + "/{id}", id)))
+				.andExpect(jsonPath("$.actions", contains("CANCEL", "PROPOSE_APPOINTMENT", "REPORT_PROBLEM"))))
+				.at("/version")
+				.asLong();
+
+			send(seller, post(BASE + "/{id}/confirm-handover", id), Map.of("version", version), null)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("SAFE_PAYMENT_NOT_HELD"))
+				.andExpect(jsonPath("$.paymentStatus").value("PENDING"));
+			send(buyer, post(BASE + "/{id}/confirm-receipt", id), Map.of("version", version), null)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("SAFE_PAYMENT_NOT_HELD"));
+
+			setSafePayment(id, "SUCCEEDED_HELD");
+
+			send(seller, post(BASE + "/{id}/confirm-handover", id), Map.of("version", version), null)
+				.andExpect(status().isOk());
+			send(buyer, post(BASE + "/{id}/confirm-receipt", id), Map.of("version", version + 1), null)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.summary.status").value("COMPLETED"));
+		}
+
+		@Test
 		@DisplayName("a stale version is 409 VERSION_CONFLICT with currentVersion; a stranger gets 404")
 		void versionAndStranger() throws Exception {
 			String id = offer(activeListing(seller)).at("/summary/id").asString();
@@ -617,6 +644,13 @@ class TransactionApiIntegrationTests extends TradeTestSupport {
 	private JsonNode offer(UUID listing) throws Exception {
 		return read(send(buyer, post(BASE), Map.of("listingId", listing, "price", 450_000), null)
 			.andExpect(status().isCreated()));
+	}
+
+	private void setSafePayment(String transactionId, String paymentStatus) {
+		jdbc.sql("UPDATE transactions SET payment_method = 'SAFE_PAYMENT', payment_status = :status WHERE id = :id")
+			.param("status", paymentStatus)
+			.param("id", UUID.fromString(transactionId))
+			.update();
 	}
 
 	private String acceptedOffer() throws Exception {

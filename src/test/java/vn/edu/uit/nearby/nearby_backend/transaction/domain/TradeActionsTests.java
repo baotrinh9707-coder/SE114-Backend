@@ -35,6 +35,24 @@ class TradeActionsTests {
 	}
 
 	@Test
+	@DisplayName("Safe Payment: no confirmation and no sale marking until the money is held")
+	void safePayment() {
+		Transaction unpaid = TransactionFixtures.accepted();
+		unpaid.choosePaymentMethod(unpaid.getBuyerId(), PaymentMethod.SAFE_PAYMENT, NOW);
+
+		assertThat(TradeActions.available(unpaid, TradeRole.SELLER, NOW, TIMINGS)).containsExactly("CANCEL",
+				"PROPOSE_APPOINTMENT", "REPORT_PROBLEM");
+		assertThat(TradeActions.available(unpaid, TradeRole.BUYER, NOW, TIMINGS)).containsExactly("CANCEL",
+				"PROPOSE_APPOINTMENT", "REPORT_PROBLEM");
+
+		unpaid.recordPaymentStatus(Transaction.MONEY_HELD, NOW);
+
+		assertThat(TradeActions.available(unpaid, TradeRole.SELLER, NOW, TIMINGS)).contains("CONFIRM_HANDOVER",
+				"MARK_SOLD");
+		assertThat(TradeActions.available(unpaid, TradeRole.BUYER, NOW, TIMINGS)).contains("CONFIRM_RECEIPT");
+	}
+
+	@Test
 	@DisplayName("a marked sale: the buyer may deny within 72 h; the seller has nothing left to confirm")
 	void markedSale() {
 		Transaction sale = TransactionFixtures.markedSold();

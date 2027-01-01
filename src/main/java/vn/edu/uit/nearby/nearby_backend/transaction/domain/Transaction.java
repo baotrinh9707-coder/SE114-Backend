@@ -297,10 +297,13 @@ public class Transaction {
 	/**
 	 * UC-LS-05 branch A: the seller marks the listing sold to the buyer of this ACCEPTED
 	 * transaction. It counts as the handover confirmation.
+	 * @throws ConflictException {@code SAFE_PAYMENT_NOT_HELD} while a chosen Safe Payment
+	 * is unpaid
 	 */
 	public HistoryEntry markSoldToBuyer(UUID sellerUserId, Instant now, TradeTimings timings) {
 		requireRole(sellerUserId, TradeRole.SELLER);
 		requireAcceptedAndNotHeld();
+		requireSafePaymentHeld();
 		TransactionStatus from = status;
 		saleMarkedAt = truncated(now);
 		if (sellerConfirmedAt == null) {
@@ -313,6 +316,8 @@ public class Transaction {
 	 * UC-TX-07: the seller confirms the handover. Confirming twice changes nothing and
 	 * returns empty (FR-TX-08). The second party's confirmation completes the
 	 * transaction.
+	 * @throws ConflictException {@code SAFE_PAYMENT_NOT_HELD} while a chosen Safe Payment
+	 * is unpaid
 	 */
 	public Optional<HistoryEntry> confirmHandover(UUID sellerUserId, Instant now, TradeTimings timings) {
 		requireRole(sellerUserId, TradeRole.SELLER);
@@ -322,6 +327,8 @@ public class Transaction {
 	/**
 	 * UC-TX-08: the buyer confirms receipt. Confirming twice changes nothing and returns
 	 * empty (FR-TX-08).
+	 * @throws ConflictException {@code SAFE_PAYMENT_NOT_HELD} while a chosen Safe Payment
+	 * is unpaid
 	 */
 	public Optional<HistoryEntry> confirmReceipt(UUID buyerUserId, Instant now, TradeTimings timings) {
 		requireRole(buyerUserId, TradeRole.BUYER);
@@ -500,10 +507,16 @@ public class Transaction {
 	/**
 	 * FR-PM-01: the buyer of an ACCEPTED transaction chooses how to pay; the payment
 	 * module has checked the method's own rules.
+	 * @throws ConflictException {@code CONFIRMATION_RECORDED} for Safe Payment after a
+	 * confirmation: the auto-completion already runs and would complete it unpaid
 	 */
 	public HistoryEntry choosePaymentMethod(UUID buyerUserId, PaymentMethod method, Instant now) {
 		requireRole(buyerUserId, TradeRole.BUYER);
 		requireStatus(TransactionStatus.ACCEPTED);
+		if (method == PaymentMethod.SAFE_PAYMENT && hasConfirmation()) {
+			throw new ConflictException(ErrorCodes.CONFIRMATION_RECORDED,
+					"A confirmation is already recorded; Safe Payment must be chosen before the handover.");
+		}
 		paymentMethod = Objects.requireNonNull(method, "method");
 		return recorded(status, TransactionAction.SET_PAYMENT_METHOD, null, Actor.user(buyerUserId), method.name(),
 				now);
@@ -511,6 +524,14 @@ public class Transaction {
 
 	public boolean hasConfirmation() {
 		return sellerConfirmedAt != null || buyerConfirmedAt != null;
+	}
+
+	/**
+	 * Safe Payment was chosen but the platform does not hold the buyer's money, so the
+	 * parties cannot confirm yet.
+	 */
+	public boolean isAwaitingSafePayment() {
+		return paymentMethod == PaymentMethod.SAFE_PAYMENT && !MONEY_HELD.equals(paymentStatus);
 	}
 
 	public boolean isFree() {
@@ -524,6 +545,7 @@ public class Transaction {
 			return Optional.empty();
 		}
 		requireAcceptedAndNotHeld();
+		requireSafePaymentHeld();
 		confirm(role, now, timings);
 		return Optional.of(recorded(TransactionStatus.ACCEPTED, action, currentPrice, Actor.user(userId), null, now));
 	}
@@ -627,6 +649,14 @@ public class Transaction {
 		requireStatus(TransactionStatus.ACCEPTED);
 		if (onHold) {
 			throw disputeOpen();
+		}
+	}
+
+	private void requireSafePaymentHeld() {
+		if (isAwaitingSafePayment()) {
+			throw new ConflictException(ErrorCodes.SAFE_PAYMENT_NOT_HELD,
+					"The Safe Payment is not paid yet; pay it or choose another method first.",
+					Map.of("paymentStatus", paymentStatus));
 		}
 	}
 

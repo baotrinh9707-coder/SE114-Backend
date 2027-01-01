@@ -631,7 +631,8 @@ paths:
           description: "TRANSACTION_NOT_ACCEPTED | VERSION_CONFLICT: currentVersion\
             \ | PAYMENT_ALREADY_INITIATED: a Safe Payment is PENDING or held, paymentId\
             \ | PAYMENT_METHOD_UNAVAILABLE: reason (FREE_ITEM, SELLER_HAS_NO_PAYOUT_ACCOUNT,\
-            \ NO_PROVIDER_AVAILABLE)"
+            \ NO_PROVIDER_AVAILABLE) | CONFIRMATION_RECORDED: Safe Payment after a\
+            \ party confirmed"
           content:
             application/problem+json:
               schema:
@@ -1623,7 +1624,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN | VERSION_CONFLICT
+          description: "TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN | VERSION_CONFLICT\
+            \ | SAFE_PAYMENT_NOT_HELD: a chosen Safe Payment is unpaid, paymentStatus"
           content:
             application/problem+json:
               schema:
@@ -1681,7 +1683,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN | VERSION_CONFLICT
+          description: "TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN | VERSION_CONFLICT\
+            \ | SAFE_PAYMENT_NOT_HELD: a chosen Safe Payment is unpaid, paymentStatus"
           content:
             application/problem+json:
               schema:
@@ -1981,7 +1984,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "409":
           description: "LISTING_ALREADY_RESERVED: another buyer holds it | INVALID_LISTING_STATE\
-            \ | COUNTERPART_UNAVAILABLE"
+            \ | COUNTERPART_UNAVAILABLE | SAFE_PAYMENT_NOT_HELD: paymentStatus"
           content:
             application/problem+json:
               schema:
