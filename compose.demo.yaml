@@ -14,10 +14,14 @@ services:
       RABBITMQ_STOMP_PORT: 61613
       MINIO_ENDPOINT: http://minio:9000
       MINIO_PUBLIC_ENDPOINT: ${DEMO_MINIO_PUBLIC_ENDPOINT:-http://10.0.2.2:9000}
+      FCM_CREDENTIALS: ${DEMO_FCM_CREDENTIALS:-}
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
       JAVA_TOOL_OPTIONS: -Xmx512m -XX:+ExitOnOutOfMemoryError
     ports:
-      - '${DEMO_BIND_ADDRESS:-127.0.0.1}:${SERVER_PORT:-8080}:${SERVER_PORT:-8080}'
+      - '${DEMO_BIND_ADDRESS:-127.0.0.1}:${DEMO_PORT:-${SERVER_PORT:-8080}}:${SERVER_PORT:-8080}'
+    volumes:
+      # Firebase service account (gitignored): DEMO_FCM_CREDENTIALS=/run/secrets/fcm.json
+      - ./deploy/secrets:/run/secrets:ro
     depends_on:
       postgres:
         condition: service_healthy
